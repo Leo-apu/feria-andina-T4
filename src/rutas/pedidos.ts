@@ -117,6 +117,12 @@ rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
 
 // PATCH /pedidos/:id/estado
 rutasPedidos.patch('/pedidos/:id/estado', soloAdmin, (req, res) => {
+  const cooperativaSolicitante = enteroPositivo(req.header('x-cooperativa-id'));
+  if (cooperativaSolicitante === null) {
+    res.status(400).json({ error: 'x-cooperativa-id inválido' });
+    return;
+  }
+
   const id = enteroPositivo(req.params.id);
   if (id === null) {
     res.status(400).json({ error: 'id inválido' });
@@ -131,7 +137,7 @@ rutasPedidos.patch('/pedidos/:id/estado', soloAdmin, (req, res) => {
   }
 
   const pedido = buscarPedido(id);
-  if (!pedido) {
+  if (!pedido || pedido.cooperativaId !== cooperativaSolicitante) {
     res.status(404).json({ error: 'Pedido no encontrado' });
     return;
   }

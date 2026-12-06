@@ -3,6 +3,7 @@ import { rutasPedidos } from './rutas/pedidos.js';
 import { rutasProductos } from './rutas/productos.js';
 
 export const app = express();
+app.disable('x-powered-by');
 app.use(express.json());
 app.use(rutasProductos);
 app.use(rutasPedidos);

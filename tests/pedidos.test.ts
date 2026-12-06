@@ -152,6 +152,7 @@ describe('PATCH /pedidos/:id/estado (integración)', () => {
     const confirmado = await request(app)
       .patch(`/pedidos/${id}/estado`)
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'confirmado' });
     expect(confirmado.status).toBe(200);
     expect(confirmado.body.estado).toBe('confirmado');
@@ -159,6 +160,7 @@ describe('PATCH /pedidos/:id/estado (integración)', () => {
     const enviado = await request(app)
       .patch(`/pedidos/${id}/estado`)
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'enviado' });
     expect(enviado.status).toBe(200);
     expect(enviado.body.estado).toBe('enviado');
@@ -166,6 +168,7 @@ describe('PATCH /pedidos/:id/estado (integración)', () => {
     const cancelarEnviado = await request(app)
       .patch(`/pedidos/${id}/estado`)
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'cancelado' });
     expect(cancelarEnviado.status).toBe(409);
   });
@@ -174,19 +177,63 @@ describe('PATCH /pedidos/:id/estado (integración)', () => {
     const idInvalido = await request(app)
       .patch('/pedidos/abc/estado')
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'confirmado' });
     expect(idInvalido.status).toBe(400);
 
     const estadoInvalido = await request(app)
       .patch('/pedidos/1/estado')
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'inventado' });
     expect(estadoInvalido.status).toBe(400);
 
     const inexistente = await request(app)
       .patch('/pedidos/999/estado')
       .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
       .send({ estado: 'confirmado' });
     expect(inexistente.status).toBe(404);
+  });
+
+  it('OWASP A01: impide que una cooperativa modifique el pedido de otra (devuelve 404 y no cambia el estado)', async () => {
+    const creado = await request(app)
+      .post('/pedidos')
+      .set('x-token-admin', TOKEN)
+      .send({ cooperativaId: 1, items: [{ productoId: 2, cantidad: 1 }] });
+
+    const id = creado.body.id as number;
+
+    // Atacante autenticado actuando desde cooperativa 3 intenta cancelar el pedido de cooperativa 1
+    const ataque = await request(app)
+      .patch(`/pedidos/${id}/estado`)
+      .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '3')
+      .send({ estado: 'cancelado' });
+
+    expect(ataque.status).toBe(404);
+    expect(ataque.body).toEqual({ error: 'Pedido no encontrado' });
+
+    // Confirmar que el pedido de la cooperativa 1 sigue intacto (pendiente -> confirmado debe seguir funcionando)
+    const legitimo = await request(app)
+      .patch(`/pedidos/${id}/estado`)
+      .set('x-token-admin', TOKEN)
+      .set('x-cooperativa-id', '1')
+      .send({ estado: 'confirmado' });
+    expect(legitimo.status).toBe(200);
+    expect(legitimo.body.estado).toBe('confirmado');
+  });
+
+  it('OWASP A01: rechaza petición sin header x-cooperativa-id válido', async () => {
+    const creado = await request(app)
+      .post('/pedidos')
+      .set('x-token-admin', TOKEN)
+      .send({ cooperativaId: 1, items: [{ productoId: 2, cantidad: 1 }] });
+
+    const sinCoop = await request(app)
+      .patch(`/pedidos/${creado.body.id as number}/estado`)
+      .set('x-token-admin', TOKEN)
+      .send({ estado: 'confirmado' });
+    expect(sinCoop.status).toBe(400);
   });
 });
