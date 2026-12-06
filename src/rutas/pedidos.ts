@@ -8,6 +8,13 @@ import { enteroPositivo } from '../validaciones.js';
 
 export const rutasPedidos = Router();
 
+const ENVIO_GRATIS_DESDE = 50000;
+const COSTO_ENVIO_ESTANDAR = 3500;
+
+function calcularCostoEnvio(subtotalConDescuento: number): number {
+  return subtotalConDescuento >= ENVIO_GRATIS_DESDE ? 0 : COSTO_ENVIO_ESTANDAR;
+}
+
 // POST /pedidos
 rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
   const cuerpo = req.body as Record<string, unknown> | undefined;
@@ -73,7 +80,7 @@ rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
   const tasaDescuento = calcularDescuento(totalUnidades);
   const descuento = Math.round(subtotal * tasaDescuento);
   const subtotalConDescuento = subtotal - descuento;
-  const costoEnvio = subtotalConDescuento >= 50000 ? 0 : 3500;
+  const costoEnvio = calcularCostoEnvio(subtotalConDescuento);
   const total = subtotalConDescuento + costoEnvio;
 
   const pedido = guardarPedido({
