@@ -1,13 +1,9 @@
 import { Router } from 'express';
 import { borrarProducto, existeCooperativa, productosDeCooperativa } from '../datos/productos.js';
 import { soloAdmin } from '../middlewares/soloAdmin.js';
+import { enteroPositivo } from '../validaciones.js';
 
 export const rutasProductos = Router();
-
-function enteroPositivo(valor: unknown): number | null {
-  const n = Number(valor);
-  return Number.isInteger(n) && n > 0 ? n : null;
-}
 
 // GET /productos?coop=3&pagina=1
 rutasProductos.get('/productos', (req, res) => {

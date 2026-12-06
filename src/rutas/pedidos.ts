@@ -4,13 +4,9 @@ import { buscarProducto, descontarStock, existeCooperativa } from '../datos/prod
 import { calcularDescuento } from '../descuentos.js';
 import { esEstadoPedidoValido, puedeCambiarEstado } from '../estadosPedido.js';
 import { soloAdmin } from '../middlewares/soloAdmin.js';
+import { enteroPositivo } from '../validaciones.js';
 
 export const rutasPedidos = Router();
-
-function enteroPositivo(valor: unknown): number | null {
-  const n = Number(valor);
-  return Number.isInteger(n) && n > 0 ? n : null;
-}
 
 // POST /pedidos
 rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
