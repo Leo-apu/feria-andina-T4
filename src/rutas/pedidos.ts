@@ -15,6 +15,67 @@ function calcularCostoEnvio(subtotalConDescuento: number): number {
   return subtotalConDescuento >= ENVIO_GRATIS_DESDE ? 0 : COSTO_ENVIO_ESTANDAR;
 }
 
+type ResultadoItems =
+  | { ok: true; items: ItemPedido[]; cantidadPorProducto: Map<number, number> }
+  | { ok: false; status: 400 | 404 | 409; error: string };
+
+function prepararItemsPedido(entradas: unknown[]): ResultadoItems {
+  const items: ItemPedido[] = [];
+  const cantidadPorProducto = new Map<number, number>();
+
+  for (const entrada of entradas) {
+    if (typeof entrada !== 'object' || entrada === null) {
+      return { ok: false, status: 400, error: 'item inválido' };
+    }
+    const item = entrada as Record<string, unknown>;
+    const productoId = enteroPositivo(item.productoId);
+    const cantidad = enteroPositivo(item.cantidad);
+    if (productoId === null || cantidad === null) {
+      return { ok: false, status: 400, error: 'productoId y cantidad deben ser enteros positivos' };
+    }
+
+    const producto = buscarProducto(productoId);
+    if (!producto) {
+      return { ok: false, status: 404, error: 'Producto no encontrado' };
+    }
+
+    const acumulado = (cantidadPorProducto.get(productoId) ?? 0) + cantidad;
+    if (acumulado > producto.stock) {
+      return { ok: false, status: 409, error: 'Sin stock suficiente' };
+    }
+
+    cantidadPorProducto.set(productoId, acumulado);
+    items.push({ productoId, cantidad, precioUnitario: producto.precio });
+  }
+
+  return { ok: true, items, cantidadPorProducto };
+}
+
+function calcularTotalesPedido(items: ItemPedido[]): {
+  subtotal: number;
+  descuento: number;
+  costoEnvio: number;
+  total: number;
+} {
+  let subtotal = 0;
+  let totalUnidades = 0;
+  for (const item of items) {
+    subtotal += item.precioUnitario * item.cantidad;
+    totalUnidades += item.cantidad;
+  }
+
+  const descuento = Math.round(subtotal * calcularDescuento(totalUnidades));
+  const subtotalConDescuento = subtotal - descuento;
+  const costoEnvio = calcularCostoEnvio(subtotalConDescuento);
+
+  return {
+    subtotal,
+    descuento,
+    costoEnvio,
+    total: subtotalConDescuento + costoEnvio,
+  };
+}
+
 // POST /pedidos
 rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
   const cuerpo = req.body as Record<string, unknown> | undefined;
@@ -34,62 +95,21 @@ rutasPedidos.post('/pedidos', soloAdmin, (req, res) => {
     return;
   }
 
-  const itemsValidados: ItemPedido[] = [];
-  const cantidadPorProducto = new Map<number, number>();
-
-  for (const entrada of cuerpo.items) {
-    if (typeof entrada !== 'object' || entrada === null) {
-      res.status(400).json({ error: 'item inválido' });
-      return;
-    }
-    const item = entrada as Record<string, unknown>;
-    const productoId = enteroPositivo(item.productoId);
-    const cantidad = enteroPositivo(item.cantidad);
-    if (productoId === null || cantidad === null) {
-      res.status(400).json({ error: 'productoId y cantidad deben ser enteros positivos' });
-      return;
-    }
-
-    const producto = buscarProducto(productoId);
-    if (!producto) {
-      res.status(404).json({ error: 'Producto no encontrado' });
-      return;
-    }
-
-    const acumulado = (cantidadPorProducto.get(productoId) ?? 0) + cantidad;
-    if (acumulado > producto.stock) {
-      res.status(409).json({ error: 'Sin stock suficiente' });
-      return;
-    }
-
-    cantidadPorProducto.set(productoId, acumulado);
-    itemsValidados.push({ productoId, cantidad, precioUnitario: producto.precio });
+  const resultado = prepararItemsPedido(cuerpo.items);
+  if (!resultado.ok) {
+    res.status(resultado.status).json({ error: resultado.error });
+    return;
   }
 
-  for (const [productoId, cantidad] of cantidadPorProducto.entries()) {
+  for (const [productoId, cantidad] of resultado.cantidadPorProducto.entries()) {
     descontarStock(productoId, cantidad);
   }
 
-  let subtotal = 0;
-  let totalUnidades = 0;
-  for (const item of itemsValidados) {
-    subtotal += item.precioUnitario * item.cantidad;
-    totalUnidades += item.cantidad;
-  }
-
-  const tasaDescuento = calcularDescuento(totalUnidades);
-  const descuento = Math.round(subtotal * tasaDescuento);
-  const subtotalConDescuento = subtotal - descuento;
-  const costoEnvio = calcularCostoEnvio(subtotalConDescuento);
-  const total = subtotalConDescuento + costoEnvio;
-
+  const totales = calcularTotalesPedido(resultado.items);
   const pedido = guardarPedido({
     cooperativaId,
-    items: itemsValidados,
-    subtotal,
-    descuento,
-    costoEnvio,
-    total,
+    items: resultado.items,
+    ...totales,
   });
 
   res.status(201).json(pedido);
