@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Feria Andina API
-  version: 1.0.0
-  description: API de productos de las cooperativas.
+  version: 1.1.0
+  description: API de productos y pedidos de las cooperativas de la Quebrada y la Puna.
 servers:
   - url: http://localhost:3000
 paths:
@@ -36,6 +36,7 @@ paths:
           description: Parámetros inválidos.
         '404':
           description: Cooperativa inexistente.
+  /productos/{id}:
     delete:
       summary: Borra un producto
       security:
@@ -61,6 +62,86 @@ paths:
           description: Falta autorización.
         '404':
           description: Producto inexistente.
+  /pedidos:
+    post:
+      summary: Crea un pedido y descuenta stock
+      security:
+        - AdminToken: []
+      parameters:
+        - name: x-token-admin
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudPedido'
+      responses:
+        '201':
+          description: Pedido creado en estado pendiente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+        '400':
+          description: Parámetros o ítems inválidos.
+        '401':
+          description: Falta autorización.
+        '404':
+          description: Cooperativa o producto inexistente.
+        '409':
+          description: Sin stock suficiente.
+  /pedidos/{id}/estado:
+    patch:
+      summary: Cambia el estado de un pedido perteneciente a la cooperativa solicitante
+      security:
+        - AdminToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: x-token-admin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: x-cooperativa-id
+          in: header
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  $ref: '#/components/schemas/EstadoPedido'
+      responses:
+        '200':
+          description: Pedido actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+        '400':
+          description: Id, header x-cooperativa-id o estado inválido.
+        '401':
+          description: Falta autorización.
+        '404':
+          description: Pedido no encontrado (o perteneciente a otra cooperativa).
+        '409':
+          description: Transición de estado no permitida.
 components:
   securitySchemes:
     AdminToken:
@@ -70,7 +151,7 @@ components:
   schemas:
     Producto:
       type: object
-      required: [id, cooperativaId, nombre, precio]
+      required: [id, cooperativaId, nombre, precio, stock]
       properties:
         id:
           type: integer
@@ -80,3 +161,60 @@ components:
           type: string
         precio:
           type: number
+        stock:
+          type: integer
+    EstadoPedido:
+      type: string
+      enum: [pendiente, confirmado, enviado, entregado, cancelado]
+    SolicitudPedido:
+      type: object
+      required: [cooperativaId, items]
+      properties:
+        cooperativaId:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productoId, cantidad]
+            properties:
+              productoId:
+                type: integer
+                minimum: 1
+              cantidad:
+                type: integer
+                minimum: 1
+    ItemPedido:
+      type: object
+      required: [productoId, cantidad, precioUnitario]
+      properties:
+        productoId:
+          type: integer
+        cantidad:
+          type: integer
+        precioUnitario:
+          type: number
+    Pedido:
+      type: object
+      required: [id, cooperativaId, items, subtotal, descuento, costoEnvio, total, estado]
+      properties:
+        id:
+          type: integer
+        cooperativaId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemPedido'
+        subtotal:
+          type: number
+        descuento:
+          type: number
+        costoEnvio:
+          type: number
+        total:
+          type: number
+        estado:
+          $ref: '#/components/schemas/EstadoPedido'

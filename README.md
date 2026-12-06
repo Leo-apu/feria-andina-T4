@@ -13,18 +13,17 @@ Necesitás Node 20.19 o más nuevo y git.
 
 ```bash
 npm install
-npm test            # corre los tests
-npm run lint        # revisa los tipos (TypeScript estricto)
-npm run build       # compila TypeScript
-npm run check       # lint y tests
-npm run audit       # revisa vulnerabilidades de dependencias
+npm test              # corre los tests
+npm run test:coverage # corre los tests con reporte de cobertura v8
+npm run lint          # revisa los tipos (TypeScript estricto)
+npm run build         # compila TypeScript
+npm run check         # lint y tests
+npm run audit         # revisa vulnerabilidades de dependencias
 ```
 
-La regla mayorista de la demo está en `src/descuentos.ts` y su límite está
-protegido por `tests/descuentos.test.ts`.
+La regla mayorista está en `src/descuentos.ts` (`tests/descuentos.test.ts`), las transiciones de estado del pedido en `src/estadosPedido.ts` (`tests/estadosPedido.test.ts`) y los endpoints de pedidos (`POST /pedidos` y `PATCH /pedidos/:id/estado`) en `src/rutas/pedidos.ts` (`tests/pedidos.test.ts`).
 
-La documentación de la API está en `docs/openapi.yaml`. El contrato del código
-base usa `coop` como parámetro de cooperativa.
+La documentación de la API está en `docs/openapi.yaml` y la bitácora de calidad del Módulo 4 en `docs/bitacora-m4.md`. El contrato del código base usa `coop` como parámetro de cooperativa en `/productos`.
 
 Los cambios deben usar Conventional Commits y completar la plantilla de PR con
 qué cambia, por qué, cómo probarlo y riesgos. El historial se resume en
