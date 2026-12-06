@@ -4,6 +4,7 @@ export interface Producto {
   cooperativaId: number;
   nombre: string;
   precio: number;
+  stock: number;
 }
 
 export interface Cooperativa {
@@ -19,19 +20,32 @@ export const COOPERATIVAS: Cooperativa[] = [
 ];
 
 const PRODUCTOS_INICIALES: Producto[] = [
-  { id: 1, cooperativaId: 1, nombre: 'Poncho de llama', precio: 45000 },
-  { id: 2, cooperativaId: 1, nombre: 'Bufanda de alpaca', precio: 18000 },
-  { id: 3, cooperativaId: 2, nombre: 'Queso de cabra', precio: 9500 },
-  { id: 4, cooperativaId: 3, nombre: 'Vasija de cerámica', precio: 22000 },
-  { id: 5, cooperativaId: 3, nombre: 'Máscara de carnaval', precio: 31000 },
+  { id: 1, cooperativaId: 1, nombre: 'Poncho de llama', precio: 45000, stock: 15 },
+  { id: 2, cooperativaId: 1, nombre: 'Bufanda de alpaca', precio: 18000, stock: 20 },
+  { id: 3, cooperativaId: 2, nombre: 'Queso de cabra', precio: 9500, stock: 30 },
+  { id: 4, cooperativaId: 3, nombre: 'Vasija de cerámica', precio: 22000, stock: 10 },
+  { id: 5, cooperativaId: 3, nombre: 'Máscara de carnaval', precio: 31000, stock: 5 },
 ];
 
-let productos: Producto[] = [...PRODUCTOS_INICIALES];
+let productos: Producto[] = PRODUCTOS_INICIALES.map((p) => ({ ...p }));
 
 export const TAMANO_PAGINA = 20;
 
 export function existeCooperativa(id: number): boolean {
   return COOPERATIVAS.some((c) => c.id === id);
+}
+
+export function buscarProducto(id: number): Producto | undefined {
+  return productos.find((p) => p.id === id);
+}
+
+export function descontarStock(id: number, cantidad: number): boolean {
+  const producto = productos.find((p) => p.id === id);
+  if (!producto || producto.stock < cantidad) {
+    return false;
+  }
+  producto.stock -= cantidad;
+  return true;
 }
 
 export function productosDeCooperativa(cooperativaId: number, pagina: number): Producto[] {
@@ -46,5 +60,5 @@ export function borrarProducto(id: number): boolean {
 }
 
 export function reiniciarDatos(): void {
-  productos = [...PRODUCTOS_INICIALES];
+  productos = PRODUCTOS_INICIALES.map((p) => ({ ...p }));
 }
