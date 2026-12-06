@@ -8,6 +8,7 @@
     "dev": "node node_modules/tsx/dist/cli.mjs watch src/servidor.ts",
     "lint": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "node node_modules/vitest/vitest.mjs run",
+    "test:coverage": "node node_modules/vitest/vitest.mjs run --coverage",
     "build": "node node_modules/typescript/bin/tsc --project tsconfig.build.json",
     "check": "npm run lint && npm test",
     "audit": "npm audit --audit-level=high"
@@ -19,6 +20,7 @@
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.2",
     "@types/supertest": "^6.0.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
